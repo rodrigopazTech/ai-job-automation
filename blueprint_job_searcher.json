@@ -1,0 +1,60 @@
+{
+  "name": "Fase 2: Buscador Proactivo (Apify + Telegram)",
+  "nodes": [
+    {
+      "parameters": { "rule": { "interval": [ { "field": "hours", "hoursInterval": 8 } ] } },
+      "id": "1111-2222-3333-4444",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1,
+      "position": [ 100, 300 ]
+    },
+    {
+      "parameters": {
+        "actorId": "apify/linkedin-jobs-scraper",
+        "runOptions": {
+          "memoryMbytes": 512,
+          "timeoutSecs": 3600
+        },
+        "inputJson": "{\"keywords\": \"AI Automation Lead, Technical Lead, Data Analyst\", \"location\": \"Remote\", \"maxPagesPerQuery\": 1}"
+      },
+      "id": "2222-3333-4444-5555",
+      "name": "Apify Scraping",
+      "type": "n8n-nodes-base.apify",
+      "typeVersion": 1,
+      "position": [ 300, 300 ],
+      "credentials": {
+        "apifyApi": { "id": "TU_CRED_ID_APIFY", "name": "Apify API" }
+      }
+    },
+    {
+      "parameters": {
+        "systemPrompt": "Eres un filtrador de empleos. Tienes el perfil de Rodrigo Paz (archivo binario). Analiza cada vacante que te pase Apify. Dale un Score de 1 a 10 según el match tecnológico (Java/IA) y sector de interés. Si el score es mayor a 8, genera un mensaje corto explicando por qué es buena opción.",
+        "prompt": "=Vacante encontrada en Apify: {{ $node[\"Apify Scraping\"].json.positionName }} en {{ $node[\"Apify Scraping\"].json.companyName }}"
+      },
+      "id": "3333-4444-5555-6666",
+      "name": "AI Match & Scoring",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.4,
+      "position": [ 500, 300 ]
+    },
+    {
+      "parameters": {
+        "chatId": "TU_CHAT_ID_TELEGRAM",
+        "text": "=🚀 **Oportunidad de Alto Valor**\n\n{{ $node[\"AI Match & Scoring\"].json.text }}\n\nLink: {{ $node[\"Apify Scraping\"].json.url }}",
+        "additionalFields": { "parse_mode": "Markdown" }
+      },
+      "id": "4444-5555-6666-7777",
+      "name": "Notificación Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [ 750, 300 ],
+      "credentials": { "telegramApi": { "id": "TU_CRED_ID_TELEGRAM", "name": "Telegram Bot API" } }
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": { "main": [[{ "node": "Apify Scraping", "index": 0 }]] },
+    "Apify Scraping": { "main": [[{ "node": "AI Match & Scoring", "index": 0 }]] },
+    "AI Match & Scoring": { "main": [[{ "node": "Notificación Telegram", "index": 0 }]] }
+  }
+}

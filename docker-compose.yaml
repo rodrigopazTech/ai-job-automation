@@ -1,0 +1,62 @@
+services:
+  # Base de Datos PostgreSQL (Recomendado para manejar muchas vacantes y estabilidad)
+  postgres:
+    image: postgres:16-alpine
+    restart: always
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - automation-net
+
+  # n8n - El Orquestador de la IA
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:latest
+    restart: always
+    ports:
+      - "5678:5678"
+    environment:
+      - DB_TYPE=postgresdb
+      - DB_POSTGRESDB_HOST=postgres
+      - DB_POSTGRESDB_PORT=5432
+      - DB_POSTGRESDB_DATABASE=${POSTGRES_DB}
+      - DB_POSTGRESDB_USER=${POSTGRES_USER}
+      - DB_POSTGRESDB_PASSWORD=${POSTGRES_PASSWORD}
+      - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY}
+      - GENERIC_TIMEZONE=${GENERIC_TIMEZONE}
+      - N8N_MCP_SERVER_ENABLED=true
+      # NODE_EXTRA_CA_CERTS debe apuntar a la ruta DENTRO del contenedor
+      - NODE_EXTRA_CA_CERTS=/home/node/.n8n/Financiera_para_el_Bienestar.crt
+      - N8N_BLOCK_BINARY_DATA_ACCESS=false
+    volumes:
+      - n8n_data:/home/node/.n8n
+      # Mapeamos el certificado local a una ruta interna de Linux
+      - C:\Users\Rodrigo.DESKTOP-2MLHEH3\Desktop\Financiera para el Bienestar.crt:/home/node/.n8n/Financiera_para_el_Bienestar.crt
+      - .:/data/automation_project
+    depends_on:
+      - postgres
+    networks:
+      - automation-net
+
+  # Qdrant - Base de Datos Vectorial (Para tu "Cerebro Profesional" RAG)
+  qdrant:
+    image: qdrant/qdrant:latest
+    restart: always
+    ports:
+      - "6333:6333"
+    volumes:
+      - qdrant_data:/qdrant/storage
+    networks:
+      - automation-net
+
+networks:
+  automation-net:
+    driver: bridge
+
+volumes:
+  n8n_data:
+  postgres_data:
+  qdrant_data:
